@@ -122,9 +122,9 @@
     </main>
   </div>
 
-  <!-- Error toast -->
+  <!-- Toast notification -->
   <div id="error-box" class="hidden fixed top-5 right-5 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg shadow" role="alert" aria-live="assertive">
-    <strong class="font-semibold">發生錯誤：</strong>
+    <strong id="toast-title" class="font-semibold">提示：</strong>
     <span id="error-message" class="ml-1 align-middle"></span>
   </div>
 
@@ -307,23 +307,35 @@ timeline,預計時程（這部分的學習預計多久達成？）,text,,TRUE
       function showError(message) {
         const box = document.getElementById('error-box');
         const msg = document.getElementById('error-message');
+        const title = document.getElementById('toast-title');
+        title.textContent = '發生錯誤：';
         msg.textContent = message || '發生未知的錯誤';
+        box.setAttribute('role', 'alert');
+        box.setAttribute('aria-live', 'assertive');
         box.classList.remove('hidden');
         box.classList.remove('bg-emerald-50','border-emerald-200','text-emerald-700');
         box.classList.add('bg-rose-50','border','border-rose-200','text-rose-700');
-        setTimeout(() => box.classList.add('hidden'), 3600);
+        clearTimeout(box._timer);
+        box._timer = setTimeout(() => box.classList.add('hidden'), 3600);
       }
+
       function showToast(msg) {
         const box = document.getElementById('error-box');
         const msgEl = document.getElementById('error-message');
+        const title = document.getElementById('toast-title');
+        title.textContent = '成功：';
+        msgEl.textContent = msg || '完成';
+        box.setAttribute('role', 'status');
+        box.setAttribute('aria-live', 'polite');
+
         box.classList.remove('bg-rose-50','border-rose-200','text-rose-700');
         box.classList.add('bg-emerald-50','border','border-emerald-200','text-emerald-700');
-        msgEl.textContent = msg || '完成';
+
         box.classList.remove('hidden');
-        setTimeout(() => {
+
+        clearTimeout(box._timer);
+        box._timer = setTimeout(() => {
           box.classList.add('hidden');
-          box.classList.remove('bg-emerald-50','border-emerald-200','text-emerald-700');
-          box.classList.add('bg-rose-50','border-rose-200','text-rose-700');
         }, 2600);
       }
 
@@ -476,8 +488,27 @@ timeline,預計時程（這部分的學習預計多久達成？）,text,,TRUE
         } catch(e){ console.warn('serverListIlps failed', e); }
         return getIlpsForStudent(studentName);
       }
-      async function serverUpsertIlp(student, ilp) { if (!backendEnabled()) return; try { await backendFetch('upsert_ilp', { student_name: student.name, ilp }); } catch(e){ console.warn('serverUpsertIlp failed', e); } }
-      async function serverUpsertFeedback(student, ilp, feedback) { if (!backendEnabled()) return; try { await backendFetch('upsert_feedback', { student_name: student.name, ilp_id: ilp.id, feedback }); } catch(e){ console.warn('serverUpsertFeedback failed', e); } }
+      async function serverUpsertIlp(student, ilp) {
+        if (!backendEnabled()) return { ok: true, skipped: true };
+        try {
+          const out = await backendFetch('upsert_ilp', { student_name: student.name, ilp });
+          return { ok: !!out?.ok, data: out };
+        } catch(e) {
+          console.warn('serverUpsertIlp failed', e);
+          return { ok: false, error: String(e) };
+        }
+      }
+
+      async function serverUpsertFeedback(student, ilp, feedback) {
+        if (!backendEnabled()) return { ok: true, skipped: true };
+        try {
+          const out = await backendFetch('upsert_feedback', { student_name: student.name, ilp_id: ilp.id, feedback });
+          return { ok: !!out?.ok, data: out };
+        } catch(e) {
+          console.warn('serverUpsertFeedback failed', e);
+          return { ok: false, error: String(e) };
+        }
+      }
 
       // AI coach suggestions
       function generateAiCoachAdvice(ilp, student) {
